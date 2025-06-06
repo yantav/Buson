@@ -1,16 +1,11 @@
-from http import HTTPStatus
-
 from fastapi import FastAPI
 
-from buson.routers import auth, users
-from buson.schemas import Message
+from buson.routers import auth, lines, schedules, stops, users
 
 app = FastAPI()
 
 app.include_router(users.router)
 app.include_router(auth.router)
-
-
-@app.get('/', status_code=HTTPStatus.OK, response_model=Message)
-def read_root():
-    return {'message': 'Olá Mundo!'}
+app.include_router(lines.router)
+app.include_router(stops.router)
+app.include_router(schedules.router)

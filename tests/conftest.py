@@ -1,5 +1,6 @@
 from contextlib import contextmanager
 from datetime import datetime
+from http import HTTPStatus
 
 import pytest
 from fastapi.testclient import TestClient
@@ -77,3 +78,10 @@ def token(client, user):
         data={'username': user.email, 'password': user.clean_password},
     )
     return response.json()['access_token']
+
+
+@pytest.fixture
+def created_line(client, token):
+    response = client.post('/lines/', json={'linename': 'Linha Teste'}, headers={'Authorization': f'Bearer {token}'})
+    assert response.status_code == HTTPStatus.CREATED  # Será necessário?
+    return response.json()

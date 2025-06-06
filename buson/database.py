@@ -1,9 +1,10 @@
 from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, declarative_base
 
 from buson.settings import Settings
 
 engine = create_engine(Settings().DATABASE_URL)
+Base = declarative_base()
 
 
 def get_session():
