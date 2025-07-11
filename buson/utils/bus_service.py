@@ -1,5 +1,7 @@
+import json
 import math
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import List, Optional
 
 import httpx
@@ -59,6 +61,27 @@ class BusService:
             query = query.filter(BusPosition.line == line)
 
         return query.order_by(BusPosition.date_time.desc()).all()
+
+    def get_bus_line(self,filepath: str) -> List[dict]:
+        path = Path(filepath)
+
+        if not path.exists():
+            raise FileNotFoundError(f"O arquivo '{filepath}' não foi encontrado.")
+
+        with path.open(encoding="utf-8") as file:
+            data = json.load(file)
+
+        lines = []
+        for item in data:
+            line = str(item.get('servico', '')).strip()
+            stop_name = item.get('destino', '').strip()
+
+            lines.append({
+                'line': line,
+                'stop_name': stop_name
+            })
+
+        return lines
 
     # TESTE CÁLCULO COM ESTIMATIVA DE VELOCIDADE
 

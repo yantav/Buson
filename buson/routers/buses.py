@@ -36,18 +36,14 @@ async def get_bus_positions(
     return positions
 
 
-@router.get('/lines')
+@router.get('/lines', response_model=List[dict])
 async def get_bus_lines(
     session: Session,
     current_user: CurrentUser,
 ):
-    # List available bus line
-    # Esta seria uma consulta mais complexa na API real
-    # Por enquanto, retornamos algumas linhas populares do Rio
-    return [
-        {'codigo': '474', 'nome': '474 - Jacarepaguá ↔ Centro'},
-        {'codigo': '415', 'nome': '415 - Barra ↔ Zona Sul'},
-        {'codigo': '125', 'nome': '125 - Tijuca ↔ Copacabana'},
-        {'codigo': '232', 'nome': '232 - Méier ↔ Centro'},
-        {'codigo': '355', 'nome': '355 - Campo Grande ↔ Centro'},
-    ]
+    bus_service = BusService(session)
+    # Path to bus line data
+    path = 'buson/data/buslinerio.json'
+    bus_line = bus_service.get_bus_line(path)
+
+    return bus_line
