@@ -1,5 +1,6 @@
+from datetime import datetime as dt
 from datetime import time
-from typing import List
+from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr
 
@@ -35,48 +36,36 @@ class FilterPage(BaseModel):
     limit: int = 100
 
 
-class LineSchema(BaseModel):
-    linename: str
+class BusAlertSchema(BaseModel):
+    line: str
+    stop_name: str
+    stop_latitude: float
+    stop_longitude: float
+    start_time: time
+    end_time: time
 
 
-class LinePublic(LineSchema):
+class BusAlertPublic(BusAlertSchema):
     id: int
-
-    class Config:
-        from_attributes = True
-
-
-class LineList(BaseModel):
-    lines: List[LinePublic]
+    user_id: int
+    created_at: dt
+    model_config = ConfigDict(from_attributes=True)
 
 
-class StopSchema(BaseModel):
-    stopname: str
-    line_id: int
+class BusAlertList(BaseModel):
+    alerts: List[BusAlertPublic]
 
 
-class StopPublic(StopSchema):
+class BusAlertCreate(BusAlertSchema):
+    pass
+
+
+class BusPosition(BaseModel):
     id: int
-
-    class Config:
-        from_attributes = True
-
-
-class StopList(BaseModel):
-    stops: List[StopPublic]
-
-
-class ScheduleSchema(BaseModel):
-    time: time
-    line_id: int
-
-
-class SchedulePublic(ScheduleSchema):
-    id: int
-
-    class Config:
-        orm_mode = True
-
-
-class ScheduleList(BaseModel):
-    schedules: List[SchedulePublic]
+    order: str
+    latitude: float
+    longitude: float
+    date_time: dt
+    speed: float
+    line: str
+    model_config = ConfigDict(from_attributes=True)

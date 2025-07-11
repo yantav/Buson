@@ -1,0 +1,88 @@
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15
+    container_name: buson_database
+    environment:
+      POSTGRES_DB: buson_db
+      POSTGRES_USER: buson_user
+      POSTGRES_PASSWORD: buson_pwd
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U buson_user -d buson_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for Celery
+  redis:
+    image: redis:8
+    container_name: buson_redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+
+# Alembic - Database Migrations
+  db_migrations:
+    build: .
+    image: db_migrations
+    container_name: buson_db_migrations
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      #alembic_revision:
+        #condition: service_healthy
+    volumes:
+      - .:/app
+    command: poetry run alembic upgrade head
+    restart: "no"
+
+  # FastAPI Application
+  app:
+    build: .
+    image: fast_api
+    container_name: busonapp
+    ports:
+      - "8000:8000"
+      - "5678:5678"
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      db_migrations:
+        condition: service_completed_successfully
+    volumes:
+      - .:/app
+    command: python -m debugpy --listen 0.0.0.0:5678 --wait-for-client -m uvicorn buson.app:app --host 0.0.0.0 --reload
+
+  # Celery Worker
+  celery-worker:
+    build: .
+    image: celery_worker
+    container_name: buson_celery_worker
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+    command: celery -A buson.app.celery_app worker --loglevel=info
+
+volumes:
+  postgres_data:

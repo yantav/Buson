@@ -11,10 +11,9 @@ from sqlalchemy.orm import Session
 
 from buson.database import get_session
 from buson.models import User
-from buson.settings import Settings
+from buson.settings import settings
 
 pwd_context = PasswordHash.recommended()
-settings = Settings()
 
 
 def create_access_token(data: dict):
