@@ -39,8 +39,8 @@ class FilterPage(BaseModel):
 class BusAlertSchema(BaseModel):
     line: str
     stop_name: str
-    stop_latitude: float
-    stop_longitude: float
+    stop_latitude: Optional[float] = None
+    stop_longitude: Optional[float] = None
     start_time: time
     end_time: time
 

@@ -74,11 +74,11 @@ class BusService:
         lines = []
         for item in data:
             line = str(item.get('servico', '')).strip()
-            stop_name = item.get('destino', '').strip()
+            bus_destination = item.get('destino', '').strip()
 
             lines.append({
                 'line': line,
-                'stop_name': stop_name
+                'bus_destination': bus_destination
             })
 
         return lines

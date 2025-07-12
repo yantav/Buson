@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from buson.models import BusAlert
+from buson.utils.geojson_reader import load_stop_busrio
 from buson.schemas import BusAlertCreate
 
 
@@ -12,7 +13,25 @@ class AlertService:
         self.session = session
 
     def create_alert(self, user_id: int, alert_data: BusAlertCreate) -> BusAlert:
-        db_alert = BusAlert(user_id=user_id, **alert_data.dict())
+        # Search stop busrio
+        paradas = load_stop_busrio()
+        parada = None
+        for p in paradas:
+            if p['stop_name'] == alert_data.stop_name:
+                parada = p
+                break
+        
+        if not parada:
+            raise ValueError(f"A parada '{alert_data.stop_name}' não foi encontrada nos dados do Rio.")
+
+        # Load stop_latitude e stop_longitude by stop_name
+        db_alert = BusAlert(
+            user_id=user_id,
+            stop_latitude=parada['stop_latitude'],
+            stop_longitude=parada['stop_longitude'],
+            **alert_data.dict(exclude={'stop_latitude', 'stop_longitude'})
+        )
+        
         self.session.add(db_alert)
         self.session.commit()
         self.session.refresh(db_alert)
