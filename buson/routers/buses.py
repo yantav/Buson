@@ -8,6 +8,7 @@ from buson.models import User
 from buson.schemas import BusPosition
 from buson.security import get_current_user
 from buson.utils.bus_service import BusService
+from buson.utils.geojson_reader import load_stop_busrio
 
 router = APIRouter(prefix='/buses', tags=['buses'])
 
@@ -47,3 +48,13 @@ async def get_bus_lines(
     bus_line = bus_service.get_bus_line(path)
 
     return bus_line
+
+@router.get('/stops', response_model=List[dict])
+async def get_bus_stops(
+    session: Session,
+    current_user: CurrentUser,
+):
+    bus_stops = load_stop_busrio()
+
+    return bus_stops
+

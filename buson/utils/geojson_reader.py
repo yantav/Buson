@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 
-def load_stop_busrio(filepath: str = 'buson/data/stopbusrio.geojson'):
+def load_stop_busrio(filepath: str = 'buson/data/busstoprio.geojson'):
     path = Path(filepath)
     if not path.exists():
         raise FileNotFoundError(f"O arquivo '{filepath}' não foi encontrado.")
