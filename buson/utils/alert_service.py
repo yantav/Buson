@@ -1,7 +1,7 @@
 from typing import List, Optional
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from buson.models import BusAlert
 from buson.utils.geojson_reader import load_stop_busrio
@@ -58,4 +58,7 @@ class AlertService:
 
     def get_all_alerts(self) -> List[BusAlert]:
         # All alerts
-        return self.db.query(BusAlert).all()
+        stmt = select(BusAlert).options(joinedload(BusAlert.user))
+        result = self.session.execute(stmt)
+        return result.scalars().all()
+

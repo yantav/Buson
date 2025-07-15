@@ -1,4 +1,7 @@
+import os
+
 from celery import Celery
+from dotenv import load_dotenv
 from fastapi import FastAPI
 
 from buson.routers import alerts, auth, buses, users
@@ -32,3 +35,9 @@ app.include_router(users.router)
 app.include_router(auth.router)
 app.include_router(alerts.router)
 app.include_router(buses.router)
+
+load_dotenv() # Carrega as variáveis do .env
+
+Maps_API_KEY = os.getenv("Maps_API_KEY")
+if not Maps_API_KEY:
+    raise ValueError("Maps_API_KEY não definida nas variáveis de ambiente.")

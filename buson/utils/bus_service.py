@@ -1,5 +1,5 @@
 import json
-import math
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import List, Optional
@@ -83,37 +83,95 @@ class BusService:
 
         return lines
 
-    # TESTE CÁLCULO COM ESTIMATIVA DE VELOCIDADE
+    async def calculate_eta(
+            bus_lat: float,
+            bus_lon: float,
+            target_lat: float,
+            target_lon: float,
+            line_code: str,
+        ) -> Optional[int]:
+        google_routes_api_url = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
-    @staticmethod
-    def calculate_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-        """Calcula distância entre dois pontos em metros"""
-        R = 6371000  # Raio da Terra em metros
+        headers = {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": settings.Maps_API_KEY,
+            "X-Goog-FieldMask": "*"
+        }
 
-        lat1_rad = math.radians(lat1)
-        lat2_rad = math.radians(lat2)
-        delta_lat = math.radians(lat2 - lat1)
-        delta_lon = math.radians(lon2 - lon1)
+        body = {
+            "origin": {
+                "location": {
+                    "latLng": {
+                        "latitude": bus_lat,
+                        "longitude": bus_lon
+                    }
+                }
+            },
+            "destination": {
+                "location": {
+                    "latLng": {
+                        "latitude": target_lat,
+                        "longitude": target_lon
+                    }
+                }
+            },
+            "travelMode": "TRANSIT",
+            "languageCode": "pt-BR",
+            "computeAlternativeRoutes": False,
+            "routeModifiers": {
+                "avoidTolls": False,
+                "avoidHighways": False,
+                "avoidFerries": False
+            },
+            "departureTime": {
+                "seconds": int(time.time())
+            }
+        }
 
-        a = math.sin(delta_lat / 2) * math.sin(delta_lat / 2) + math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(
-            delta_lon / 2
-        ) * math.sin(delta_lon / 2)
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    google_routes_api_url, json=body, headers=headers, timeout=20.0
+                )
+                response.raise_for_status()
+                routes_data = response.json()
 
-        c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-        distance = R * c
+                routes = routes_data.get("routes", [])
+                if not routes:
+                    print("Nenhuma rota encontrada.")
+                    return None
 
-        return distance
+                for route in routes:
+                    relevant = False
 
-    def calculate_eta(
-        self, bus_lat: float, bus_lon: float, target_lat: float, target_lon: float, velocity_kmh: float
-    ) -> int:
-        """Calcula tempo estimado de chegada em minutos"""
-        if velocity_kmh <= 0:
-            return 0
+                    for leg in route.get("legs", []):
+                        for step in leg.get("steps", []):
+                            travel_mode = step.get("travelMode")
+                            duration_string = step.get("staticDuration", {})
+                            duration_seconds = int(duration_string.rstrip("s"))
 
-        distance_m = self.calculate_distance(bus_lat, bus_lon, target_lat, target_lon)
-        distance_km = distance_m / 1000
-        time_hours = distance_km / velocity_kmh
-        time_minutes = int(time_hours * 60)
+                            if travel_mode == "TRANSIT":
+                                transit_details = step.get("transitDetails", {})
+                                route_info = transit_details.get("transitLine", {})
 
-        return time_minutes
+                                # Search line
+                                line = route_info.get("nameShort", "")
+
+                                if line_code in line:
+                                    relevant = True
+
+                    if relevant:
+                        return int(duration_seconds / 60)  # Minutes
+
+                print(f'Nenhuma rota da linha {line_code} encontrada.')
+                return None
+
+        except httpx.HTTPStatusError as e:
+            print(f"Erro HTTP na Routes API do Google: {e.response.status_code} - {e.response.text}")
+            return None
+        except httpx.RequestError as e:
+            print(f"Erro de rede ao chamar a Routes API do Google: {e}")
+            return None
+        except Exception as e:
+            print(f"Erro inesperado no cálculo de ETA: {e}")
+            return None

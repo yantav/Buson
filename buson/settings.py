@@ -31,5 +31,7 @@ class Settings(BaseSettings):
     # App
     debug: bool = True
 
+    #KEY API GOOGLE MAPS
+    Maps_API_KEY: str
 
 settings = Settings()

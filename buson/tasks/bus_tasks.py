@@ -18,7 +18,7 @@ def get_db_session():
 
 
 @celery_app.task
-def check_bus_alerts():
+async def check_bus_alerts():
     # Task to check proximity alerts
     session = get_db_session()
 
@@ -40,8 +40,8 @@ def check_bus_alerts():
 
             for bus in recent_buses:
                 # Calcular tempo estimado de chegada
-                eta_minutes = bus_service.calculate_eta(
-                    bus.latitude, bus.longitude, alert.stop_latitude, alert.stop_longitude, bus.speed
+                eta_minutes = await bus_service.calculate_eta(
+                    bus.latitude, bus.longitude, alert.stop_latitude, alert.stop_longitude, alert.line
                 )
                 start_range = 5
                 end_range = 10
