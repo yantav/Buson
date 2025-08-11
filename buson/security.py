@@ -45,14 +45,22 @@ def get_current_user(session: Session = Depends(get_session), token: str = Depen
     try:
         payload = decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         subject_email = payload.get('sub')
+        user_id_from_token = payload.get('user_id')
 
-        if not subject_email:
+        if not subject_email or not user_id_from_token:
             raise credentials_exception
 
     except DecodeError:
         raise credentials_exception
-
-    user = session.scalar(select(User).where(User.email == subject_email))
+    
+    try:
+        # Busca o usuário pelo ID. Garante que o ID do token é um inteiro.
+        user = session.scalar(select(User).where(User.id == int(user_id_from_token)))
+    except ValueError: # Se user_id_from_token não for um número válido
+        raise credentials_exception
+    except Exception as e:
+        print(f"Erro ao buscar usuário no DB: {e}")
+        raise credentials_exception
 
     if not user:
         raise credentials_exception

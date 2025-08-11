@@ -29,7 +29,6 @@ services:
       timeout: 5s
       retries: 5
 
-
 # Alembic - Database Migrations
   db_migrations:
     build: .
@@ -40,8 +39,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      #alembic_revision:
-        #condition: service_healthy
+        
     volumes:
       - .:/app
     command: poetry run alembic upgrade head
@@ -82,7 +80,24 @@ services:
         condition: service_healthy
     volumes:
       - .:/app
-    command: celery -A buson.app.celery_app worker --loglevel=info
+    command: celery -A buson.celery_config.celery_app worker --loglevel=info --pool=eventlet
+
+  # Celery Beat
+  celery-beat:
+    build: .
+    image: celery_beat
+    container_name: buson_celery_beat
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+    command: celery -A buson.celery_config.celery_app beat --loglevel=info
+
 
 volumes:
   postgres_data:

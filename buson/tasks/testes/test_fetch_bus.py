@@ -1,26 +1,13 @@
 import asyncio
 
 from buson.app import celery_app
-from buson.utils.test_external_api import fetch_bus_positions_from_api
-
-# from ..database import get_db
-# from buson.routers import notification_subscriptions as crud_notifications
-# from buson.utils.email_sender import send_email
-# from buson.schemas import NotificationCreate # Pode precisar criar este Pydantic model
-
-# from geopy.distance import geodesic # pip install geopy
+from buson.utils.testes.test_external_api import fetch_bus_positions_from_api
 
 # Função para converter a string de coordenadas para float
 
 
 def parse_coordinate(coord_str: str) -> float:
     return float(coord_str.replace(',', '.'))
-
-
-# Constantes para a lógica de proximidade
-DISTANCE_THRESHOLD_KM = 0.5  # 500 metros
-TIME_THRESHOLD_MINUTES = 10  # 10 minutos
-BUS_SPEED_KMH = 30  # Velocidade média do ônibus para estimativa (ajuste conforme necessário)
 
 
 @celery_app.task(name='buson.tasks.fetch_and_process_positions_task', acks_late=True)
@@ -42,7 +29,6 @@ async def fetch_and_process_positions_task():
     positions_line = []
 
     for pos in positions:
-        search_line = pos.line
         search_line = pos.line
 
         if search_line == user_line:

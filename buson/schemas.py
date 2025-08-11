@@ -29,6 +29,7 @@ class UserList(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str
+    user_id: str
 
 
 class FilterPage(BaseModel):
@@ -69,3 +70,16 @@ class BusPosition(BaseModel):
     speed: float
     line: str
     model_config = ConfigDict(from_attributes=True)
+
+class BusMonitor(BusPosition):
+    arrival_time: Optional[int] = None
+    model_config = ConfigDict(from_attributes=True)
+
+class BusStopSchema(BaseModel):
+    stop_name: str
+    stop_latitude: float
+    stop_longitude: float
+
+class BusLineSchema(BaseModel):
+    line: str
+    bus_destination: str

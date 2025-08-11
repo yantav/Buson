@@ -1,141 +1,133 @@
-import React from 'react';
-import { Bus, MapPin, Bell, TrendingUp } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Bus, Bell } from 'lucide-react';
+import { fetchUserAlerts } from '@/hooks/alerts';
+import { useAuth } from '@/hooks/auth';
+import type { BusAlert } from '@/types/busType';
+import { AxiosError } from 'axios';
+
+interface StatBox {
+  title: string;
+  value: number;
+  icon: React.ElementType;
+  color: 'blue' | 'orange';
+  lines: string;
+}
 
 export const Dashboard: React.FC = () => {
-  const stats = [
-    {
-      title: 'Linhas Monitoradas',
-      value: '3',
-      icon: Bus,
-      color: 'blue',
-      change: '+2 esta semana'
-    },
-    {
-      title: 'Alertas Ativos',
-      value: '5',
-      icon: Bell,
-      color: 'orange',
-      change: '2 disparados hoje'
-    },
-    {
-      title: 'Ônibus Ativos',
-      value: '127',
-      icon: MapPin,
-      color: 'green',
-      change: 'Tempo real'
-    },
-    {
-      title: 'Precisão Média',
-      value: '94%',
-      icon: TrendingUp,
-      color: 'purple',
-      change: '+3% este mês'
-    }
-  ];
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const [alerts, setAlerts] = useState<BusAlert[]>([]);
+  const [boxes, setBoxes] = useState<StatBox[]>([]); // Adicionado o estado para os boxes
+  const [loadingAlerts, setLoadingAlerts] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const recentAlerts = [
-    {
-      id: 1,
-      linha: '474',
-      tipo: 'Proximidade',
-      tempo: '5 min atrás',
-      status: 'entregue'
-    },
-    {
-      id: 2,
-      linha: '415',
-      tipo: 'Atraso',
-      tempo: '12 min atrás',
-      status: 'entregue'
-    },
-    {
-      id: 3,
-      linha: '125',
-      tipo: 'Proximidade',
-      tempo: '25 min atrás',
-      status: 'entregue'
+  // Função para lidar com a formatação de erros da API
+  const parseFastAPIError = (err: any): string => {
+    if (err instanceof AxiosError && err.response) {
+      const detail = err.response.data?.detail;
+      if (Array.isArray(detail)) {
+        return detail.map((d: any) => `${d.loc.join('.')} - ${d.msg}`).join('; ');
+      } else if (typeof detail === 'string') {
+        return detail;
+      }
     }
-  ];
+    return err.message || 'Ocorreu um erro desconhecido.';
+  };
+  
+  useEffect(() => {
+    const getAlerts = async () => {
+      if (!isAuthenticated && !authLoading) {
+        setLoadingAlerts(false);
+        setAlerts([]);
+        return;
+      }
+      if (authLoading) return;
+
+      try {
+        setLoadingAlerts(true);
+        const fetchedAlerts = await fetchUserAlerts();
+        setAlerts(fetchedAlerts);
+        
+        const alertLines = [...new Set(fetchedAlerts.map(alert => alert.line))];
+        
+        const generatedBoxes: StatBox[] = [
+          {
+            title: 'Linhas Monitoradas',
+            value: alertLines.length,
+            icon: Bus,
+            color: 'blue',
+            lines: alertLines.join(', ')
+          },
+          {
+            title: 'Alertas Ativos',
+            value: fetchedAlerts.length,
+            icon: Bell,
+            color: 'orange',
+            lines: ''
+          },
+        ];
+        
+        setBoxes(generatedBoxes);
+        setError(null);
+      } catch (err: any) {
+        console.error("Erro ao buscar alertas:", err);
+        setError(parseFastAPIError(err));
+        setAlerts([]);
+      } finally {
+        setLoadingAlerts(false);
+      }
+    };
+    getAlerts();
+  }, [isAuthenticated, authLoading]);
+
+  if (authLoading || loadingAlerts) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <p className="text-gray-600">Carregando dados do dashboard...</p>
+      </div>
+    );
+  }
+  
+  if (error) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <p className="text-red-500">Erro ao carregar dados: {error}</p>
+      </div>
+    );
+  }
+
+  const colorClasses = {
+    blue: 'bg-blue-500',
+    orange: 'bg-orange-500',
+  };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-800">Dashboard</h1>
-        <p className="text-gray-600 mt-1">Visão geral do sistema de monitoramento</p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((stat, index) => {
-          const Icon = stat.icon;
-          const colorClasses = {
-            blue: 'bg-blue-500',
-            orange: 'bg-orange-500',
-            green: 'bg-green-500',
-            purple: 'bg-purple-500'
-          };
-
-          return (
-            <div key={index} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">{stat.title}</p>
-                  <p className="text-2xl font-bold text-gray-800 mt-2">{stat.value}</p>
-                </div>
-                <div className={`p-3 rounded-lg ${colorClasses[stat.color as keyof typeof colorClasses]}`}>
-                  <Icon className="w-6 h-6 text-white" />
-                </div>
-              </div>
-              <p className="text-xs text-gray-500 mt-4">{stat.change}</p>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
-          <h2 className="text-lg font-semibold text-gray-800 mb-4">Alertas Recentes</h2>
-          <div className="space-y-3">
-            {recentAlerts.map((alert) => (
-              <div key={alert.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                <div className="flex items-center space-x-3">
-                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                  <div>
-                    <p className="font-medium text-gray-800">Linha {alert.linha}</p>
-                    <p className="text-sm text-gray-600">{alert.tipo}</p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm text-gray-500">{alert.tempo}</p>
-                  <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
-                    {alert.status}
-                  </span>
-                </div>
-              </div>
-            ))}
+    <div className="min-h-screen bg-[url('/images/dashboard-bg2.jpg')] bg-cover bg-center bg-fixed text-white">
+      <div className="bg-black/10 min-h-screen"> 
+        <div className='space-y-6'>
+          <div className='text-center'>
+            <h1 className='text-2xl font-bold text-gray-800'>Dashboard</h1>
           </div>
-        </div>
 
-        <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
-          <h2 className="text-lg font-semibold text-gray-800 mb-4">Atividade do Sistema</h2>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-gray-600">Últimas 24h</span>
-              <span className="font-semibold text-gray-800">1,247 atualizações</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-gray-600">Alertas enviados</span>
-              <span className="font-semibold text-gray-800">23 e-mails</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-gray-600">Linhas ativas</span>
-              <span className="font-semibold text-gray-800">8 de 15</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-gray-600">Status API</span>
-              <span className="flex items-center space-x-2">
-                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                <span className="text-green-600 font-medium">Online</span>
-              </span>
+
+          <div className="flex justify-end">
+            <div className="flex flex-col gap-6 w-full lg:w-1/3">
+              {boxes.map((box, index) => {
+                const Icon = box.icon;
+                return (
+                  <div key={index} className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-200">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-gray-600">{box.title}</p>
+                        <p className="text-2xl font-bold text-gray-800 mt-2">{box.value}</p>
+                      </div>
+                      <div className={`p-3 rounded-lg ${colorClasses[box.color]}`}>
+                        <Icon className="w-6 h-6 text-white" />
+                      </div>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-4">{box.lines}</p>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

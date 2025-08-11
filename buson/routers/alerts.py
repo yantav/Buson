@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from buson.database import get_session
 from buson.models import User
-from buson.schemas import BusAlertList, BusAlertPublic, BusAlertSchema, Message
+from buson.schemas import BusAlertPublic, BusAlertSchema, Message
 from buson.security import get_current_user
 from buson.utils.alert_service import AlertService
 
@@ -28,9 +28,6 @@ def read_alerts(session: Session, current_user: CurrentUser):
     # List user alerts
     alert_service = AlertService(session)
     alerts = alert_service.get_user_alerts(current_user.id)
-
-    if not alerts:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Alerta não encontrado')
 
     return alerts
 

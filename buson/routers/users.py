@@ -37,6 +37,9 @@ def create_user(user: UserSchema, session: Session):
 
     return db_user
 
+@router.get("/me", response_model=UserPublic)
+def read_current_user(current_user: CurrentUser):
+    return current_user
 
 @router.get('/', response_model=UserList)
 def read_users(session: Session, filter_users: Annotated[FilterPage, Query()]):
@@ -49,14 +52,21 @@ def update_user(user_id: int, user: UserSchema, session: Session, current_user: 
     if current_user.id != user_id:
         raise HTTPException(status_code=HTTPStatus.FORBIDDEN, detail='Not enough permissions')
 
-    try:
-        current_user.username = user.username
-        current_user.password = get_password_hash(user.password)
-        current_user.email = user.email
-        session.commit()
-        session.refresh(current_user)
+    db_user = session.scalar(select(User).where(User.id == user_id))
+    if not db_user:
+        raise HTTPException(status_code=HTTPStatus.NOT_FOUND, detail='User not found')
 
-        return current_user
+    try:
+        if user.username is not None:
+            db_user.username = user.username
+        if user.password is not None:
+            db_user.password = get_password_hash(user.password)
+        if user.email is not None:    
+            db_user.email = user.email
+        session.commit()
+        session.refresh(db_user)
+
+        return db_user
 
     except IntegrityError:
         raise HTTPException(status_code=HTTPStatus.CONFLICT, detail='Username or Email already exists')

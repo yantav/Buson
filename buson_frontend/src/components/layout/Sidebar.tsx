@@ -1,52 +1,75 @@
 import React from 'react';
-import { Bus, MapPin, Bell, Home } from 'lucide-react';
+import { LogOut, LayoutDashboard, Bus, Bell, Map, User } from 'lucide-react'; 
 
 interface SidebarProps {
   currentView: string;
   onViewChange: (view: string) => void;
+  onLogout: () => void;
+  user: { id: string; email: string } | null;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange }) => {
-  const menuItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: Home },
-    { id: 'monitor', label: 'Monitorar Linha', icon: Bus },
-    { id: 'alerts', label: 'Meus Alertas', icon: Bell },
-    { id: 'map', label: 'Mapa Geral', icon: MapPin }
-  ];
-
+export const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onLogout, user }) => {
   return (
-    <div className="w-64 bg-white shadow-lg border-r border-gray-200 h-screen fixed left-0 top-0 z-10">
-      <div className="p-6 border-b border-gray-200">
-        <div className="flex items-center space-x-3">
-          <Bus className="w-8 h-8 text-blue-600" />
-          <div>
-            <h1 className="text-xl font-bold text-gray-800">Rio Bus</h1>
-            <p className="text-sm text-gray-500">Tracker</p>
-          </div>
-        </div>
-      </div>
+    <div className="fixed top-0 left-0 h-screen w-64 bg-gray-800 text-white p-6 flex flex-col shadow-lg">
+      <div className="text-2xl font-bold mb-8 text-orange-300">BUSON TRACKER</div>
       
-      <nav className="mt-6">
-        {menuItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = currentView === item.id;
-          
-          return (
-            <button
-              key={item.id}
-              onClick={() => onViewChange(item.id)}
-              className={`w-full flex items-center space-x-3 px-6 py-3 text-left transition-colors duration-200 ${
-                isActive 
-                  ? 'bg-blue-50 text-blue-600 border-r-2 border-blue-600' 
-                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-800'
-              }`}
-            >
-              <Icon className={`w-5 h-5 ${isActive ? 'text-blue-600' : 'text-gray-400'}`} />
-              <span className="font-medium">{item.label}</span>
-            </button>
-          );
-        })}
+      {user && (
+        <div className="mb-8 text-center">
+          <p className="text-lg font-semibold">Olá, {user.email}!</p>
+        </div>
+      )}
+
+      <nav className="flex-1 space-y-2">
+        <button
+          onClick={() => onViewChange('dashboard')}
+          className={`w-full flex items-center p-3 rounded-lg text-left transition-colors duration-200 ${
+            currentView === 'dashboard' ? 'bg-gray-700 text-blue-300' : 'hover:bg-gray-700 text-gray-300'
+          }`}
+        >
+          <LayoutDashboard className="w-5 h-5 mr-3" /> Dashboard
+        </button>
+        <button
+          onClick={() => onViewChange('monitor')}
+          className={`w-full flex items-center p-3 rounded-lg text-left transition-colors duration-200 ${
+            currentView === 'monitor' ? 'bg-gray-700 text-blue-300' : 'hover:bg-gray-700 text-gray-300'
+          }`}
+        >
+          <Bus className="w-5 h-5 mr-3" /> Monitorar Linhas
+        </button>
+        <button
+          onClick={() => onViewChange('alerts')}
+          className={`w-full flex items-center p-3 rounded-lg text-left transition-colors duration-200 ${
+            currentView === 'alerts' ? 'bg-gray-700 text-blue-300' : 'hover:bg-gray-700 text-gray-300'
+          }`}
+        >
+          <Bell className="w-5 h-5 mr-3" /> Meus Alertas
+        </button>
+        <button
+          onClick={() => onViewChange('map')}
+          className={`w-full flex items-center p-3 rounded-lg text-left transition-colors duration-200 ${
+            currentView === 'map' ? 'bg-gray-700 text-blue-300' : 'hover:bg-gray-700 text-gray-300'
+          }`}
+        >
+          <Map className="w-5 h-5 mr-3" /> Mapa Geral
+        </button>
+        <button
+          onClick={() => onViewChange('useraccount')}
+          className={`w-full flex items-center p-3 rounded-lg text-left transition-colors duration-200 ${
+            currentView === 'useraccount' ? 'bg-gray-700 text-blue-300' : 'hover:bg-gray-700 text-gray-300'
+          }`}
+        >
+          <User className="w-5 h-5 mr-3" /> Conta Usuário
+        </button>
       </nav>
+
+      <div className="mt-auto">
+        <button
+          onClick={onLogout}
+          className="w-full flex items-center p-3 rounded-lg text-left text-red-400 hover:bg-gray-700 transition-colors duration-200"
+        >
+          <LogOut className="w-5 h-5 mr-3" /> Sair
+        </button>
+      </div>
     </div>
   );
 };

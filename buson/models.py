@@ -16,8 +16,7 @@ class User:
     password: Mapped[str]
     email: Mapped[str] = mapped_column(unique=True)
     created_at: Mapped[dt] = mapped_column(init=False, server_default=func.now())
-
-    alerts: Mapped[list['BusAlert']] = relationship(
+    bus_alerts: Mapped[list['BusAlert']] = relationship(
         back_populates='user', cascade='all, delete-orphan', default_factory=list, init=False
     )
 
@@ -37,7 +36,7 @@ class BusAlert:
     created_at: Mapped[dt] = mapped_column(DateTime(timezone=True), server_default=func.now(), init=False)
 
     # Relacionamentos
-    user: Mapped['User'] = relationship(back_populates='alerts', init=False)
+    user: Mapped['User'] = relationship(back_populates='bus_alerts', init=False)
 
 
 @table_registry.mapped_as_dataclass

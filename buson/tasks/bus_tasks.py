@@ -1,98 +1,115 @@
-import asyncio
 from datetime import datetime
+from contextlib import contextmanager
 
-from buson.app import celery_app
+from buson.celery_config import celery_app
 from buson.database import SessionLocal
-from buson.models import BusAlert
 from buson.utils.alert_service import AlertService
 from buson.utils.bus_service import BusService
 from buson.utils.email_service import EmailService
 
-
+@contextmanager
 def get_db_session():
     session = SessionLocal()
     try:
-        return session
+        yield session
     finally:
-        pass  # Não fechar aqui, será fechado no finally das tasks
+        session.close()
+
+@celery_app.task
+def send_bus_alert_email(alert_data: dict, eta_minutes: int):
+    # Task to send alert e-mail
+    try:
+        email_service = EmailService()
+        email_service.send_bus_alert(
+            user_name=alert_data['user']['username'],
+            user_email=alert_data['user']['email'],
+            line=alert_data['line'],
+            stop_nome=alert_data['stop_name'],
+            estimated_time=eta_minutes,
+        )
+        print(f'Email de alerta enviado para {alert_data['user']['email']} - Linha {alert_data['line']}')
+    except Exception as e:
+        print(f'Erro ao enviar email: {e}')
 
 
 @celery_app.task
-async def check_bus_alerts():
+def check_bus_alerts():
     # Task to check proximity alerts
-    session = get_db_session()
+    session = None
 
     try:
-        alert_service = AlertService(session)
-        bus_service = BusService(session)
+        with get_db_session() as session:
+            alert_service = AlertService(session)
+            bus_service = BusService(session)
 
-        # Search all alerts
-        all_alerts = alert_service.get_all_alerts()
+            # Search all alerts
+            all_alerts = alert_service.get_all_alerts()
 
-        for alert in all_alerts:
-            # Check time range
-            current_time = datetime.now().time()
-            if not (alert.start_time <= current_time <= alert.end_time):
-                continue
+            for alert in all_alerts:
+                # Check time range
+                current_time = datetime.now().time()
 
-            # Search for bus on the alert line
-            recent_buses = bus_service.get_recent_positions(alert.line, minutes=5)
+                start_time_obj = datetime.strptime(str(alert.start_time), '%H:%M:%S').time()
+                end_time_obj = datetime.strptime(str(alert.end_time), '%H:%M:%S').time()
 
-            for bus in recent_buses:
-                # Calcular tempo estimado de chegada
-                eta_minutes = await bus_service.calculate_eta(
-                    bus.latitude, bus.longitude, alert.stop_latitude, alert.stop_longitude, alert.line
-                )
-                start_range = 5
-                end_range = 10
-                # Send email if bus arrives in 10 min
-                if start_range <= eta_minutes <= end_range:  # Between 5 e 10 min
-                    asyncio.run(send_bus_alert_email(alert, eta_minutes))
-                    print(f'Alerta enviado para {alert.user.email} - Linha {alert.line} - ETA: {eta_minutes}min')
+                if not (start_time_obj <= current_time <= end_time_obj):
+                    continue
+
+                # Search for bus on the alert line
+                recent_buses = bus_service.get_line_positions(alert.line, minutes=5)
+
+                for bus in recent_buses:
+                    # Calcular tempo estimado de chegada
+                    eta_minutes = bus_service.calculate_eta(
+                        bus.latitude, bus.longitude, alert.stop_latitude, alert.stop_longitude, alert.line
+                    )
+                    if eta_minutes is None:
+                        print(f"ETA não calculado para ônibus {bus.order} da linha {alert.line}. Pulando alerta.")
+                        continue
+
+                    start_range = 1
+                    end_range = 10
+                    # Send email if bus arrives in 10 min
+                    if start_range <= eta_minutes <= end_range:  # Between 1 e 10 min
+                        #Converting dictionary by serialization
+                        alert_data_for_task = {
+                            "id": alert.id,
+                            "line": alert.line,
+                            "stop_name": alert.stop_name,
+                            "stop_latitude": alert.stop_latitude,
+                            "stop_longitude": alert.stop_longitude,
+                            "start_time": str(alert.start_time), # Converte time para string
+                            "end_time": str(alert.end_time),     # Converte time para string
+                            "user": {
+                                "id": alert.user.id,
+                                "username": alert.user.username,
+                                "email": alert.user.email,
+                            }
+                        }
+                        send_bus_alert_email.delay(alert_data_for_task, eta_minutes)
+                        print(f'Alerta enviado para {alert.user.email} - Linha {alert.line} - ETA: {eta_minutes}min')
 
     except Exception as e:
         print(f'Erro ao processar alertas: {e}')
 
-    finally:
-        session.close()
 
 
 @celery_app.task
 def fetch_and_store_bus_data():
     # Task to search and bus store data
-    session = get_db_session()
+    session = None
 
     try:
-        bus_service = BusService(session)
+        with get_db_session() as session:
+            bus_service = BusService(session)
 
-        # Search API data
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        api_data = loop.run_until_complete(bus_service.fetch_bus_positions())
-        loop.close()
-
-        # Save in database
-        if api_data:
-            bus_service.save_bus_positions(api_data)
-            print(f'Salvos {len(api_data)} registros de posições de ônibus')
+            # Search API data
+            api_data = (bus_service.fetch_bus_positions_api())
+            
+            # Save in database
+            if api_data:
+                bus_service.save_bus_positions(api_data)
+                print(f'Salvos {len(api_data)} registros de posições de ônibus')
 
     except Exception as e:
         print(f'Erro ao buscar dados dos ônibus: {e}')
-
-    finally:
-        session.close()
-
-
-async def send_bus_alert_email(alert: BusAlert, eta_minutes):
-    # Task to send alert e-mail
-    try:
-        email_service = EmailService()
-        await email_service.send_bus_alert(
-            user_name=alert.user.username,
-            user_email=alert.user.email,
-            line=alert.line,
-            stop_nome=alert.stop_name,
-            estimated_time=eta_minutes,
-        )
-    except Exception as e:
-        print(f'Erro ao enviar email: {e}')

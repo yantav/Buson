@@ -1,7 +1,7 @@
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
-import aiosmtplib
+import smtplib
 from jinja2 import Template
 
 from buson.settings import settings
@@ -15,7 +15,7 @@ class EmailService:
         self.EMAIL_PASSWORD = settings.EMAIL_PASSWORD
         self.SENDER_EMAIL = settings.SENDER_EMAIL
 
-    async def send_email(self, to_email: str, subject: str, html_content: str):
+    def send_email(self, to_email: str, subject: str, html_content: str):
         # Send email using aiosmtplib
         try:
             message = MIMEMultipart('alternative')
@@ -26,28 +26,25 @@ class EmailService:
             html_part = MIMEText(html_content, 'html')
             message.attach(html_part)
 
-            await aiosmtplib.send(
-                message,
-                hostname=self.EMAIL_HOST,
-                port=self.EMAIL_PORT,
-                start_tls=True,
-                username=self.EMAIL_USERNAME,
-                password=self.EMAIL_PASSWORD,
-            )
+            with smtplib.SMTP(self.EMAIL_HOST, self.EMAIL_PORT) as server:
+                server.starttls()
+                server.login(self.EMAIL_USERNAME, self.EMAIL_PASSWORD)
+                server.sendmail(self.SENDER_EMAIL, to_email, message.as_string())
+
             print(f'Email enviado para {to_email}')
             return True
         except Exception as e:
             print(f'Erro ao enviar email: {e}')
             return False
 
-    async def send_bus_alert(self, user_name: str, user_email: str, line: str, stop_nome: str, estimated_time: int):
+    def send_bus_alert(self, user_name: str, user_email: str, line: str, stop_nome: str, estimated_time: int):
         # Sends bus proximity alert
         template = Template("""
         <!DOCTYPE html>
         <html>
         <head>
             <meta charset="utf-8">
-            <title>Alerta de Ônibus - Rio Bus Tracker</title>
+            <title>Alerta de Ônibus - Buson Tracker</title>
             <style>
                 body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5; }
                 .container {
@@ -73,7 +70,7 @@ class EmailService:
         <body>
             <div class="container">
                 <div class="header">
-                    <h1>🚌 Rio Bus Tracker</h1>
+                    <h1>🚌 Buson Tracker</h1>
                     <p>Alerta de Proximidade</p>
                 </div>
                 <div class="content">
@@ -99,7 +96,7 @@ class EmailService:
                     </p>
                 </div>
                 <div class="footer">
-                    <p>Rio Bus Tracker - Sistema de Monitoramento de Ônibus</p>
+                    <p>Buson Tracker - Sistema de Monitoramento de Ônibus</p>
                     <p>Este é um email automático, não responda.</p>
                 </div>
             </div>
@@ -113,4 +110,4 @@ class EmailService:
 
         subject = f'🚌 Ônibus da linha {line} chegando em {estimated_time} min!'
 
-        return await self.send_email(user_email, subject, html_content)
+        return self.send_email(user_email, subject, html_content)
